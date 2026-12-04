@@ -30,7 +30,17 @@
         <div class="vc-shade" aria-hidden="true"></div>
 
         <div class="vc-inicio">
-            <div class="vc-tarjeta">
+            <!-- Samsung Internet: el paciente no oye ni ve al asistente (el asistente si lo oye a el).
+                 Ninguna consulta ha funcionado ahi: se le manda a Chrome antes de las pruebas
+                 (avatar.js, enSamsungInternet; 4-dic-2026) -->
+            <div class="vc-tarjeta" id="otroNavegador" hidden>
+                <h1>Abre este link en Chrome</h1>
+                <p>Desde el navegador Samsung Internet no vas a poder oír al asistente. Toca el botón para abrir tu consulta en Chrome.</p>
+                <a id="abrirChromeBtn" class="vc-boton">Abrir en Chrome</a>
+                <button id="copiarLinkBtn" type="button" class="vc-boton vc-boton-secundario">Copiar el link</button>
+                <p class="vc-ayuda" id="copiarLinkAviso" role="status"></p>
+            </div>
+            <div class="vc-tarjeta" id="tarjetaInicio">
                 <div class="vc-previa">
                     <span class="vc-monograma" aria-hidden="true">BSL</span>
                     <span class="vc-previa-texto">El asistente se conecta cuando entres</span>

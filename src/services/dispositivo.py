@@ -7,7 +7,7 @@ entero. Los eventos van solo a los logs de la app, en una linea que se busca con
 asi que se recorta a textos cortos y a una lista fija de campos.
 """
 CAMPOS_DISPOSITIVO = ("sistema", "navegador", "modelo", "pantalla", "idioma", "ua")
-ETAPAS = ("inicio", "permisos", "link", "oidos", "ojos", "camara", "microfono", "conexion", "fin")
+ETAPAS = ("inicio", "navegador", "permisos", "link", "oidos", "ojos", "camara", "microfono", "conexion", "fin")
 
 
 def _texto(v, largo=120):

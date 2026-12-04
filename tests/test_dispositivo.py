@@ -53,6 +53,13 @@ class TestEvento(unittest.TestCase):
         e = limpiar_evento({'etapa': 'inicio', 'dispositivo': IPHONE})
         self.assertEqual(linea_de_log(e), 'EVENTO inicio demo | iOS 18.6 / Chrome iOS / iPhone / 390x844@3')
 
+    def test_navegador(self):
+        # Samsung Internet: se le pide abrir en Chrome (avatar.js, mandarAChrome)
+        e = limpiar_evento({'_id': 'orden_1', 'etapa': 'navegador', 'extra': 'Samsung Internet: se le pide abrir en Chrome',
+                            'dispositivo': {**IPHONE, 'sistema': 'Android 10', 'navegador': 'Samsung Internet'}})
+        self.assertEqual(e['etapa'], 'navegador')
+        self.assertIn('Samsung Internet', linea_de_log(e))
+
     def test_etapa_desconocida_o_basura(self):
         self.assertIsNone(limpiar_evento({'etapa': 'borrar todo'}))
         self.assertIsNone(limpiar_evento(None))

@@ -20,9 +20,10 @@ GUARDADO = {'success': True, 'rows_affected': 1}
 
 class TestDespacharResumen(unittest.TestCase):
 
-    def test_correo_caido_igual_guarda_y_manda_whatsapp(self):
+    def test_no_manda_correo_guarda_y_manda_whatsapp(self):
+        # El correo "Call Summary" se quitó (Daniel, 4-dic-2026).
+        self.assertFalse(hasattr(app, 'send_summary_email'))
         with mock.patch.object(app, 'guardar_resumen', return_value=GUARDADO) as guardar, \
-                mock.patch.object(app, 'send_summary_email', side_effect=TimeoutError('read timed out')), \
                 mock.patch.object(app, 'enviar_resumen_whatsapp') as whatsapp:
             body, status = app.despachar_resumen(dict(DATOS))
         self.assertEqual(status, 200)
@@ -31,7 +32,6 @@ class TestDespacharResumen(unittest.TestCase):
 
     def test_whatsapp_caido_igual_guarda(self):
         with mock.patch.object(app, 'guardar_resumen', return_value=GUARDADO) as guardar, \
-                mock.patch.object(app, 'send_summary_email'), \
                 mock.patch.object(app, 'enviar_resumen_whatsapp', side_effect=RuntimeError('twilio')):
             body, status = app.despachar_resumen(dict(DATOS))
         self.assertEqual(status, 200)
@@ -40,20 +40,17 @@ class TestDespacharResumen(unittest.TestCase):
     def test_se_guarda_antes_de_avisar(self):
         orden = []
         with mock.patch.object(app, 'guardar_resumen', side_effect=lambda *a: orden.append('bd') or GUARDADO), \
-                mock.patch.object(app, 'send_summary_email', side_effect=lambda *a: orden.append('correo')), \
                 mock.patch.object(app, 'enviar_resumen_whatsapp', side_effect=lambda *a: orden.append('whatsapp')):
             app.despachar_resumen(dict(DATOS))
-        self.assertEqual(orden, ['bd', 'correo', 'whatsapp'])
+        self.assertEqual(orden, ['bd', 'whatsapp'])
 
     def test_bd_caida_no_despacha(self):
         # Sin resumen guardado el link sigue sirviendo y el paciente reintenta: no se le manda el
         # WhatsApp para no duplicarlo en el reintento.
         with mock.patch.object(app, 'guardar_resumen', return_value={'success': False, 'error': 'x'}), \
-                mock.patch.object(app, 'send_summary_email') as correo, \
                 mock.patch.object(app, 'enviar_resumen_whatsapp') as whatsapp:
             body, status = app.despachar_resumen(dict(DATOS))
         self.assertEqual(status, 500)
-        correo.assert_not_called()
         whatsapp.assert_not_called()
 
 

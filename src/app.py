@@ -18,7 +18,6 @@ logger.info("Flask iniciado correctamente")
 
 from services.patient import (fetch_patient_data, guardar_resumen, guardar_prueba_ojos, guardar_audiometria,
                               tiene_audiometria, prueba_ojos_hecha, es_orden_bsl)
-from services.email import send_summary_email
 from services.whatsapp import send_text_message, send_template_message
 from services.ai import enviar_sugerencias_whatsapp
 from services.session import create_realtime_session
@@ -100,7 +99,7 @@ def send_email():
 
 
 def despachar_resumen(data):
-    """Email + WhatsApp (resumen y sugerencias) + PostgreSQL. Lo usan la voz y el avatar."""
+    """PostgreSQL + WhatsApp (resumen y sugerencias). Lo usan la voz y el avatar."""
     try:
         message = data.get('message')
         _id = data.get('_id')
@@ -166,12 +165,9 @@ Si tienes alguna duda, no dudes en contactarnos.
                 # despacha nada para no mandarle el WhatsApp dos veces.
                 return {'error': 'No se pudo guardar el resumen'}, 500
 
-        # Correo y WhatsApp son avisos: si fallan, queda en el log y la consulta sigue cerrada.
-        try:
-            send_summary_email(message)
-        except Exception as e:
-            logger.error("No se pudo enviar el correo del resumen de %s: %s", _id, e)
-
+        # El WhatsApp es un aviso: si falla, queda en el log y la consulta sigue cerrada.
+        # El correo "Call Summary" a Daniel se quitó el 4-dic-2026 (Daniel: "eliminar eso"); el
+        # resumen ya queda en la orden (resumenLlamada) y en el WhatsApp.
         to = data.get('to')
         try:
             enviar_resumen_whatsapp(to, message, nombre, encuesta_salud, antecedentes_familiares,
@@ -179,7 +175,7 @@ Si tienes alguna duda, no dudes en contactarnos.
         except Exception as e:
             logger.error("No se pudo enviar el WhatsApp del resumen de %s: %s", _id, e)
 
-        logger.info("Envio completo: email, WhatsApp (resumen + sugerencias), y PostgreSQL")
+        logger.info("Envio completo: PostgreSQL y WhatsApp (resumen + sugerencias)")
         return {
             'success': True,
             'message': 'Resumen y sugerencias enviados correctamente'
@@ -187,7 +183,7 @@ Si tienes alguna duda, no dudes en contactarnos.
 
     except Exception as e:
         logger.error("Error en /send-email: %s", str(e))
-        return {'error': f"Email error: {str(e)}"}, 500
+        return {'error': f"Error al despachar el resumen: {str(e)}"}, 500
 
 
 def enviar_resumen_whatsapp(to, message, nombre, encuesta_salud, antecedentes_familiares, _id,

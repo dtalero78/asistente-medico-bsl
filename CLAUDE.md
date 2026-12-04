@@ -33,8 +33,6 @@ python -m unittest discover tests
 
 Required in `.env` file (see `.env.example` pattern):
 - `OPENAI_API_KEY` - OpenAI API key for GPT-4o Realtime
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` - Email configuration
-- `RECEIVING_EMAIL` - Email address to receive call summaries
 - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` - Twilio credentials for WhatsApp
 - `TWILIO_WHATSAPP_FROM` - Twilio WhatsApp sender number (format: whatsapp:+573153369631)
 - `TWILIO_MESSAGING_SERVICE_SID` - Twilio messaging service ID
@@ -61,7 +59,7 @@ Required in `.env` file (see `.env.example` pattern):
 3. WebRTC connection established with OpenAI Realtime
 4. On `session.created`, custom instructions injected with patient data
 5. AI conducts interview, calls `sendEmail` function when done
-6. Backend sends summary to: email (SMTP), WhatsApp (Twilio), PostgreSQL database
+6. Backend saves the summary in PostgreSQL and sends it by WhatsApp (Twilio). No email since 4-dic-2026 (Daniel lo pidió quitar).
 
 ## Key Integration Points
 
@@ -89,10 +87,10 @@ Videollamada con un médico virtual: LiveAvatar (HeyGen) pone el video y un agen
 
 - `AVATAR_EN_INICIO=1` hace que `/` (el link de NUBIA, plantilla `recordatorio_cita`) muestre el
   avatar; la voz queda siempre en `/voz`. `LIVEAVATAR_SANDBOX=1` = avatar Wayne, 1 min, gratis.
-- Sin `_id` en la URL usa un paciente demo y NO despacha nada (ni correo, ni WhatsApp, ni BD).
+- Sin `_id` en la URL usa un paciente demo y NO despacha nada (ni WhatsApp ni BD).
   Para probar solo el agente: `/avatar?solo=entrevista` (sin pruebas de oídos ni ojos; solo en el demo).
 - No hay tool `sendEmail`: el resumen sale de la transcripción con gpt-4o-mini al terminar.
-- `despachar_resumen` guarda `resumenLlamada` en la BD **antes** de correo y WhatsApp; si estos fallan
+- `despachar_resumen` guarda `resumenLlamada` en la BD **antes** del WhatsApp; si este falla
   solo queda en el log. El 4-nov-2026 el SMTP se colgó, iba primero, y 3 entrevistas completas quedaron PENDIENTE.
 - Entrevista incompleta (sin la despedida o con menos de 4 respuestas, `avatar.entrevista_completa`):
   no hay resumen ni WhatsApp, el link sigue sirviendo (se gasta al guardar `resumenLlamada`) y el

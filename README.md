@@ -38,7 +38,6 @@ ai-voice-chat/
 
 - Python 3.8+
 - OpenAI API key
-- SMTP server access
 
 ## ⚡ Quick Start
 
@@ -52,11 +51,6 @@ copy .env.example .env
 # Edit .env with your credentials
 Example .env file
 ```
-SMTP_HOST=your-smtp-host
-SMTP_PORT=465
-SMTP_USERNAME=your-email
-SMTP_PASSWORD=your-password
-RECEIVING_EMAIL=recipient-email
 OPENAI_API_KEY=your-openai-key
 ```
 # Setup virtual environment (Windows)

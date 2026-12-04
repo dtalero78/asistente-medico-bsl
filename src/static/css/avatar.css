@@ -436,6 +436,18 @@ body.avatar-page {
 .vc-boton:disabled { background: #3a3f4b; color: rgba(255, 255, 255, 0.6); cursor: not-allowed; }
 .vc-boton:focus-visible { outline: 3px solid #8fb6ff; outline-offset: 3px; }
 
+/* Samsung Internet (#otroNavegador): "Abrir en Chrome" es un <a> con cara de boton */
+.vc-tarjeta[hidden] { display: none; }
+a.vc-boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+.vc-boton-secundario { background: transparent; border: 1px solid rgba(255, 255, 255, 0.3); }
+.vc-boton-secundario:hover { background: rgba(255, 255, 255, 0.08); }
+.vc-ayuda:empty { display: none; }
+
 /* Estimulo del estudio de pupilas (escaner-ocular/src/estimulo.js): la pantalla entera es la
    fuente de luz, por encima de todo lo demas. Copiado de escaner-ocular/styles.css */
 .estimulo {

@@ -112,6 +112,12 @@ Videollamada con un médico virtual: LiveAvatar (HeyGen) pone el video y un agen
   `doctl apps logs 5cdf74ce-51ef-4530-a6c4-4883ea7527b4 --type run | grep EVENTO`. Nació el
   1-nov-2026: en iPhone nadie podía entrar y el servidor no se enteró. El dispositivo también queda
   en `meta.json` (`dispositivo`).
+- **Samsung Internet no sirve para la consulta**: el paciente no oye ni ve al asistente (el
+  asistente sí lo oye: queda «No te escucho» en la transcripción). Del 26-nov al 4-dic-2026, 4
+  pacientes y 24 intentos, ninguno pudo; los que siguieron fue cambiando de navegador. La pantalla de
+  inicio lo detecta (`enSamsungInternet` en `avatar.js`) y en vez de «Iniciar Consulta» muestra
+  «Abrir en Chrome» (link `intent://`, con la Play Store de respaldo) y «Copiar el link». Aviso
+  `EVENTO navegador` en el log. Si algún día se arregla, quitar ese bloque.
 - **iPhone y la sesión de audio**: con `navigator.audioSession.type = 'playback'` WebKit (Safari y
   Chrome en iPhone) rechaza el micrófono sin mostrar el aviso de permisos. `playback` solo se pone
   con el micrófono cerrado (antes de los tonos) y se vuelve a `auto` al terminar la prueba de oídos

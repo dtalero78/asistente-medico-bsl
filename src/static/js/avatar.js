@@ -517,9 +517,43 @@ function reintentarLlamada() {
     startCall();
 }
 
-// MediaPipe y el modelo pesan ~10 MB: se bajan mientras el paciente lee la pantalla de inicio
-precargarModelo().catch(error => console.warn('[avatar] No se pudo precargar la prueba de ojos:', error));
-guia.precargar();
+// Samsung Internet: el paciente no oye ni ve al asistente, aunque el asistente si lo oye a el
+// ("No te escucho" en la transcripcion). Del 26-nov al 4-dic-2026 lo intentaron 4 pacientes, 24
+// veces, y ninguno pudo; los que siguieron fue cambiando de navegador. Se le manda a Chrome desde
+// la pantalla de inicio, antes de 10 minutos de pruebas. El link de intent abre Chrome en Android;
+// si no lo tiene, Android abre su pagina en la Play Store (browser_fallback_url).
+function enSamsungInternet() {
+    return /SamsungBrowser/.test(navigator.userAgent || '');
+}
+
+function mandarAChrome() {
+    const url = new URL(location.href);
+    const tienda = 'https://play.google.com/store/apps/details?id=com.android.chrome';
+    document.getElementById('abrirChromeBtn').href = `intent://${url.host}${url.pathname}${url.search}`
+        + `#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(tienda)};end`;
+    const aviso = document.getElementById('copiarLinkAviso');
+    document.getElementById('copiarLinkBtn').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(location.href);
+            aviso.textContent = 'Link copiado. Pégalo en Chrome.';
+        } catch {
+            aviso.textContent = location.href;   // sin portapapeles: que lo vea y lo copie a mano
+        }
+    });
+    document.getElementById('tarjetaInicio').hidden = true;
+    document.getElementById('otroNavegador').hidden = false;
+    callStatus.textContent = '';
+    reportar('navegador', null, 'Samsung Internet: se le pide abrir en Chrome');
+}
+
+// MediaPipe y el modelo pesan ~10 MB: se bajan mientras el paciente lee la pantalla de inicio.
+// En Samsung Internet no: ahi no va a hacer la consulta, y serian datos gastados.
+if (enSamsungInternet()) {
+    mandarAChrome();
+} else {
+    precargarModelo().catch(error => console.warn('[avatar] No se pudo precargar la prueba de ojos:', error));
+    guia.precargar();
+}
 
 callButton.addEventListener('click', iniciar);
 conectarBtn.addEventListener('click', startCall);

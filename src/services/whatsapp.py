@@ -145,11 +145,14 @@ def _registrar_mensaje_bd(celular, contenido, sid_twilio, tipo_mensaje='text'):
                 )
                 conv_existente = cur.fetchone()
 
+                # El bot de la 315 queda como esté (Daniel, 10-dic-2026: al agendar el bot queda
+                # activo; antes cada mensaje del asistente lo apagaba y el paciente se quedaba sin
+                # respuesta). Lo apaga un asesor en IrisChat, no este registro.
                 if conv_existente:
                     conversacion_id = conv_existente[0]
                     cur.execute(
                         '''UPDATE conversaciones_whatsapp
-                           SET "stopBot" = true, fecha_ultima_actividad = NOW()
+                           SET fecha_ultima_actividad = NOW()
                            WHERE id = %s AND tenant_id = %s''',
                         (conversacion_id, TENANT_ID)
                     )
@@ -157,8 +160,8 @@ def _registrar_mensaje_bd(celular, contenido, sid_twilio, tipo_mensaje='text'):
                 else:
                     cur.execute(
                         '''INSERT INTO conversaciones_whatsapp
-                           (celular, nombre_paciente, estado, "stopBot", fecha_ultima_actividad, tenant_id)
-                           VALUES (%s, %s, 'cerrada', true, NOW(), %s)
+                           (celular, nombre_paciente, estado, "stopBot", bot_activo, fecha_ultima_actividad, tenant_id)
+                           VALUES (%s, %s, 'cerrada', false, true, NOW(), %s)
                            RETURNING id''',
                         (celular, 'Asistente Medico IA', TENANT_ID)
                     )

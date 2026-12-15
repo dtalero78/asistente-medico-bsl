@@ -113,6 +113,10 @@ TEXTOS = {
     'pupilas-destello': 'Atento: viene un destello de luz blanca. No cierres los ojos, sigue mirando el punto.',
     'pupilas-listo': 'Listo. Con ese destello vimos cómo reacciona tu pupila a la luz.',
     'fin': 'Terminamos la prueba de ojos. Ahora te conecto con el asistente virtual.',
+    # Pupilometria que pide el medico durante la videoconsulta (medico-bsl.com): va sola
+    'pupilas-solo': 'Tu médico te pidió una prueba de tus pupilas. Dura menos de un minuto. La pantalla va a '
+                    'cambiar de color: mientras suene la música, mira el punto del centro sin apartar la vista.',
+    'pupilas-fin': 'Terminamos. Ya vuelves con tu médico.',
     # Visiometria virtual de BSL-PLATAFORMA2: la prueba de ojos va al final y despues sigue su circuito
     'fin-visio': 'Terminamos la prueba de ojos. Muchas gracias.',
     # Prueba visual (static/js/vista.js): agudeza de cerca por ojo, reloj de astigmatismo y colores.

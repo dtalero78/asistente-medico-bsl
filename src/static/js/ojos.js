@@ -129,7 +129,7 @@ async function crearLandmarker() {
  * @param {object} ui  { video, overlay, titulo, paso, indicacion, estado, botonFoto, guia? }
  * @returns {Promise<{realizado, motivo?, fecha, camara, duracion_s, secciones, fotos}>}
  */
-export async function examenOjos(ui) {
+export async function examenOjos(ui, { pasos = PASOS, intro = 'intro' } = {}) {
     const inicio = Date.now();
     const guia = ui.guia || GUIA_MUDA;
     let stream;
@@ -150,7 +150,7 @@ export async function examenOjos(ui) {
         ui.video.srcObject = stream;
         await ui.video.play();
         camara = `${ui.video.videoWidth}x${ui.video.videoHeight}`;
-        await guia.decir('intro');
+        if (intro) await guia.decir(intro);
         landmarker = await precargarModelo();
     } catch (error) {
         stream.getTracks().forEach((t) => t.stop());
@@ -162,9 +162,9 @@ export async function examenOjos(ui) {
     const fotos = [];
     const crudos = {};   // resultado de cada estudio sin pintar, para los indicadores
     try {
-        for (let i = 0; i < PASOS.length; i++) {
-            const paso = PASOS[i];
-            ui.paso.textContent = `Prueba de ojos · ${i + 1} de ${PASOS.length}`;
+        for (let i = 0; i < pasos.length; i++) {
+            const paso = pasos[i];
+            ui.paso.textContent = pasos.length > 1 ? `Prueba de ojos · ${i + 1} de ${pasos.length}` : paso.titulo;
             ui.titulo.textContent = paso.titulo;
             ui.indicacion.textContent = paso.indicacion;
             ui.estado.textContent = 'Escucha la instrucción…';
@@ -204,6 +204,22 @@ export async function examenOjos(ui) {
         fotos,
         indicadores: indicadoresDe(crudos),
     };
+}
+
+// Solo las pupilas, sin la frase de "Por último" que va tras los otros dos estudios
+// Se busca por estudio: si se reordena PASOS, sigue siendo el de pupilas
+const PASO_PUPILAS = PASOS.find((p) => p.estudio === pupilas);
+
+/**
+ * Solo la pupilometria (unos 40 s), cuando la pide el medico durante la videoconsulta de
+ * BSL-CONSULTAVIDEO (medico-bsl.com), que carga este modulo desde aqui como la visiometria.
+ * Mismo contrato que examenOjos (camara negada = rechaza; otra falla = { realizado: false }), sin
+ * fotos. La pagina tiene que soltar la camara de la videollamada antes: abre la suya a 1280x960,
+ * porque a la resolucion de la llamada (640x360) la pupila mide pocos pixeles.
+ */
+export function examenPupilas(ui) {
+    if (!PASO_PUPILAS) return Promise.resolve({ realizado: false, motivo: 'La prueba de pupilas no está disponible.' });
+    return examenOjos(ui, { pasos: [{ ...PASO_PUPILAS, titulo: 'Pupilometría', voz: 'pupilas-solo' }], intro: null });
 }
 
 /**

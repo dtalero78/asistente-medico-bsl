@@ -24,6 +24,9 @@ export const CLIPS_VISTA = ['vista-intro', 'vista-gafas', 'vista-ponte-gafas', '
     'vista-tarjeta', 'vista-distancia', 'vista-distancia-pc', 'vista-distancia-bien', 'vista-tapa-izquierdo', 'vista-tapa-derecho',
     'vista-tapa-bien-izquierdo', 'vista-tapa-bien-derecho', 'vista-otro-ojo-izquierdo', 'vista-otro-ojo-derecho', 'vista-e', 'vista-reloj', 'vista-destapate',
     'vista-colores', 'vista-fin', 'acercate', 'alejate', 'no-te-veo', 'camara'];
+// Los de la pupilometria que pide el medico en la videoconsulta (examenPupilas en ojos.js)
+export const CLIPS_PUPILAS = ['pupilas-solo', 'pupilas-luz', 'pupilas-rojo', 'pupilas-destello', 'pupilas-listo',
+    'pupilas-fin', 'no-te-veo', 'camara'];
 const MAX_CLIP_MS = 20000;   // si un clip no avisa que termino, no se queda esperando para siempre
 
 export function crearGuia() {

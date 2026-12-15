@@ -232,6 +232,12 @@ para celular es `src/static/js/ojos.js`; los estudios se usan sin modificarlos.
   `GET /ojos/estado` le dice solo si aplica (orden de BSL; ipsVip usa la misma página) y si ya está hecha.
   Por eso los módulos no pueden usar rutas absolutas `/static/...`: `guia-voz.js` arma la de los
   audios con `import.meta.url`.
+- **Pupilometría que pide el médico en la videoconsulta** (BSL-CONSULTAVIDEO, medico-bsl.com; Daniel,
+  15-dic-2026): la sala carga `ojos.js` y `guia-voz.js` desde aquí, igual que la visiometría, y corre
+  `examenPupilas(ui)` (solo pupilas, frases `pupilas-solo`/`pupilas-fin`, lista `CLIPS_PUPILAS`). La
+  sala suelta antes la cámara de la llamada: a 640x360 la pupila mide pocos píxeles. El resultado no
+  pasa por este servidor: lo guarda la sala en `HistoriaClinica."pruebaPupilas"`, aparte de
+  `pruebaOjos` para no pisar la prueba completa. Si cambia el contrato de `examenPupilas`, avisar allá.
 - **Si ya la hizo (`/api/paciente` → `ojosHechos`), el asistente no la repite**: tras oídos dice
   «Ahora te conecto…» (`conectando`) y la 4a sugerencia sale de la guardada (`prueba_ojos_hecha`).
   La prueba de oídos usa entonces sus frases sin «después tus ojos» (`oidos.js`, `sinOjos`; clips

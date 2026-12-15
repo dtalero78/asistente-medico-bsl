@@ -207,8 +207,8 @@ export async function examenOjos(ui, { pasos = PASOS, intro = 'intro' } = {}) {
 }
 
 // Solo las pupilas, sin la frase de "Por último" que va tras los otros dos estudios
-const PASO_PUPILAS_SOLO = { ...PASOS[2], titulo: 'Pupilometría', voz: 'pupilas-solo' };
-if (PASO_PUPILAS_SOLO.estudio !== pupilas) throw new Error('PASOS[2] tiene que ser el estudio de pupilas');
+// Se busca por estudio: si se reordena PASOS, sigue siendo el de pupilas
+const PASO_PUPILAS = PASOS.find((p) => p.estudio === pupilas);
 
 /**
  * Solo la pupilometria (unos 40 s), cuando la pide el medico durante la videoconsulta de
@@ -218,7 +218,8 @@ if (PASO_PUPILAS_SOLO.estudio !== pupilas) throw new Error('PASOS[2] tiene que s
  * porque a la resolucion de la llamada (640x360) la pupila mide pocos pixeles.
  */
 export function examenPupilas(ui) {
-    return examenOjos(ui, { pasos: [PASO_PUPILAS_SOLO], intro: null });
+    if (!PASO_PUPILAS) return Promise.resolve({ realizado: false, motivo: 'La prueba de pupilas no está disponible.' });
+    return examenOjos(ui, { pasos: [{ ...PASO_PUPILAS, titulo: 'Pupilometría', voz: 'pupilas-solo' }], intro: null });
 }
 
 /**

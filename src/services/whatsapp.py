@@ -5,6 +5,7 @@ import logging
 from twilio.rest import Client
 from db import db_pool
 from services.phone import normalizar_telefono, formatear_para_whatsapp
+from services import whatsapp_meta
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +82,9 @@ def send_template_message(to, content_sid, variables: dict):
         to_whatsapp, celular_bd = _destino(to)
         from_whatsapp = os.getenv('TWILIO_WHATSAPP_FROM')
 
+        if whatsapp_meta.proveedor_para_envio(from_whatsapp) == 'meta':
+            return _plantilla_por_meta(celular_bd, content_sid, variables)
+
         message_response = twilio_client.messages.create(
             content_sid=content_sid,
             content_variables=json.dumps(variables),
@@ -105,6 +109,9 @@ def send_text_message(to, message):
     try:
         to_whatsapp, celular_bd = _destino(to)
         from_whatsapp = os.getenv('TWILIO_WHATSAPP_FROM')
+
+        if whatsapp_meta.proveedor_para_envio(from_whatsapp) == 'meta':
+            return _texto_por_meta(celular_bd, message)
 
         logger.info("Enviando WhatsApp de %s a %s", from_whatsapp, to_whatsapp)
 
@@ -131,6 +138,44 @@ def send_text_message(to, message):
             "success": False,
             "error": str(e)
         }
+
+
+# --- Linea 315 por Meta directo (WHATSAPP_PROVIDER_315=meta). Ver services/whatsapp_meta.py ---
+# Mismo registro en conversaciones_whatsapp / mensajes_whatsapp que con Twilio; el id de Meta
+# (wamid) va en sid_twilio, como en PLATAFORMA2. Sin respaldo por Twilio.
+
+def _plantilla_por_meta(celular_bd, content_sid, variables):
+    try:
+        plantilla = whatsapp_meta.plantilla_meta(content_sid)
+        payload = whatsapp_meta.payload_plantilla(celular_bd, plantilla, variables)
+    except whatsapp_meta.EnvioMetaError as e:
+        logger.error("[Meta WA] No se manda la plantilla %s: %s", content_sid, e)
+        return {"success": False, "error": str(e)}
+    logger.info("[Meta WA] Enviando plantilla %s (%s) a %s", plantilla['nombre'], content_sid, payload['to'])
+    resultado = whatsapp_meta.enviar(payload)
+    if resultado.get('success') and resultado.get('sid'):
+        _registrar_mensaje_bd(celular_bd, whatsapp_meta.texto_plantilla(plantilla, variables),
+                              resultado['sid'], tipo_mensaje='template')
+    return resultado
+
+
+def _texto_por_meta(celular_bd, message):
+    try:
+        payload = whatsapp_meta.payload_texto(celular_bd, message)
+    except whatsapp_meta.EnvioMetaError as e:
+        logger.error("[Meta WA] No se manda el texto: %s", e)
+        return {"success": False, "error": str(e)}
+    logger.info("[Meta WA] Enviando texto a %s", payload['to'])
+    resultado = whatsapp_meta.enviar(payload)
+    if resultado.get('success') and resultado.get('sid'):
+        resultado['conversacion_id'] = _registrar_mensaje_bd(celular_bd, message, resultado['sid'])
+    return resultado
+
+
+if whatsapp_meta.meta_encendido():
+    for _variable, _sid in whatsapp_meta.sids_sin_mapeo():
+        logger.error("[Meta WA] %s=%s no esta en services/plantillas_meta.py: ese envio fallara por la 315",
+                     _variable, _sid)
 
 
 def _registrar_mensaje_bd(celular, contenido, sid_twilio, tipo_mensaje='text'):

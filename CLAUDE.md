@@ -37,6 +37,12 @@ Required in `.env` file (see `.env.example` pattern):
 - `TWILIO_WHATSAPP_FROM` - Twilio WhatsApp sender number (format: whatsapp:+573153369631)
 - `TWILIO_MESSAGING_SERVICE_SID` - Twilio messaging service ID
 - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` - PostgreSQL database credentials
+- Línea 315 por Meta directo (apagado por defecto): `WHATSAPP_PROVIDER_315` = `twilio` (default) | `meta`,
+  `META_WA_ACCESS_TOKEN`, `META_WA_LINEA_315_PHONE_ID` (opcional `META_WA_API_VERSION`, default v21.0). Con `meta`,
+  todo lo que sale por la 315 (`TWILIO_WHATSAPP_FROM`) va a la Cloud API de Meta; nada cae a Twilio. Las plantillas
+  se siguen pidiendo por su SID de Twilio y `src/services/plantillas_meta.py` las traduce (copia de
+  `src/config/plantillas-meta.js` de PLATAFORMA2). Una plantilla nueva por la 315 = agregarla también ahí.
+  Volver atrás = `WHATSAPP_PROVIDER_315=twilio` en DO. Ver `src/services/whatsapp_meta.py`.
 
 ## Architecture
 

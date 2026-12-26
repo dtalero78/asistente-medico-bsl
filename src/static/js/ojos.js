@@ -23,6 +23,8 @@ const AUTO_HOLD_MS = 2000;        // pose sostenida antes de tomar la foto
 const MOTION_TOL = 0.06;          // movimiento max. por frame, en fraccion del iris (igual que app.js)
 const BOTON_FOTO_MS = 20000;      // tras esto aparece "Tomar la foto" por si la pose nunca queda perfecta
 const TAMIZAJE_MAX_MS = 90000;    // sin rostro en 90 s se sigue: el medico ve "no se completo"
+const CAMARA_MAX_MS = 10000;      // camara permitida que en este tiempo no manda ni una imagen
+const MODELO_MAX_MS = 90000;      // tope de espera del detector (~10 MB, casi siempre ya precargado)
 const FOTO_OJO_ANCHO = 480;
 const CORRECCION_TRAS_MS = 3000;  // un problema tiene que durar esto antes de decirlo en voz alta
 const CORRECCION_CADA_MS = 7000;  // y no se repite una correccion antes de esto, para no regañar
@@ -120,6 +122,59 @@ async function crearLandmarker() {
     }
 }
 
+function conTope(promesa, ms) {
+    let reloj;
+    const tope = new Promise((_, reject) => {
+        reloj = setTimeout(() => reject(new Error(`Sin respuesta en ${ms / 1000} s`)), ms);
+    });
+    return Promise.race([promesa, tope]).finally(() => clearTimeout(reloj));
+}
+
+const apagarCamara = (stream) => stream.getTracks().forEach((t) => t.stop());
+
+/**
+ * Abre la camara y espera la primera imagen. Una camara permitida puede no mandar ninguna (la tiene
+ * otro programa, esta apagada): play() no se resuelve ni falla, y el paciente quedaba para siempre en
+ * "Preparando la prueba…" (26-dic-2026). Rechaza si getUserMedia falla; null si no llega imagen.
+ */
+async function abrirCamara(ui) {
+    const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false,
+    });
+    ui.estado.textContent = 'Preparando la prueba…';
+    ui.video.srcObject = stream;
+    try {
+        await conTope(ui.video.play(), CAMARA_MAX_MS);
+        return stream;
+    } catch (error) {
+        console.warn('[ojos] La cámara no manda imagen:', error);
+        apagarCamara(stream);
+        ui.video.srcObject = null;
+        return null;
+    }
+}
+
+/** Explica que la camara no manda imagen y espera el toque de "Intentar de nuevo". El boton se crea
+ *  aqui, copiando el de la foto, para que salga en las tres paginas que usan este modulo. */
+async function pedirRevisarCamara(ui) {
+    const antes = { titulo: ui.titulo.textContent, indicacion: ui.indicacion.textContent };
+    ui.titulo.textContent = 'Tu cámara no está enviando imagen';
+    ui.indicacion.textContent = 'Cierra otros programas que la estén usando (Zoom, Teams, Meet), revisa que no esté tapada ni apagada y vuelve a intentarlo.';
+    ui.estado.textContent = '';
+    const boton = ui.botonFoto.cloneNode(false);
+    boton.removeAttribute('id');
+    boton.removeAttribute('data-rol');
+    boton.textContent = 'Intentar de nuevo';
+    boton.disabled = false;
+    boton.hidden = false;
+    ui.botonFoto.after(boton);
+    await new Promise((resolve) => boton.addEventListener('click', resolve, { once: true }));
+    boton.remove();
+    ui.titulo.textContent = antes.titulo;
+    ui.indicacion.textContent = antes.indicacion;
+}
+
 /**
  * Corre los tres estudios en secuencia. Nunca rechaza salvo que el paciente niegue la camara
  * (error con name 'NotAllowedError'): la prueba es obligatoria y eso lo resuelve el paciente.
@@ -134,26 +189,29 @@ export async function examenOjos(ui, { pasos = PASOS, intro = 'intro' } = {}) {
     const guia = ui.guia || GUIA_MUDA;
     let stream;
     try {
-        stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
-            audio: false,
-        });
+        stream = await abrirCamara(ui);
+        if (!stream) {
+            await pedirRevisarCamara(ui);
+            stream = await abrirCamara(ui);
+        }
     } catch (error) {
         if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') throw error;
         return { realizado: false, motivo: `No se pudo abrir la cámara (${error.name}).` };
     }
 
+    // Dos intentos y sigue: el paciente ya hizo lo que podia y el medico ve el motivo
+    if (!stream) return { realizado: false, motivo: 'La cámara está permitida pero no envió imagen (dos intentos).' };
+
+    const camara = `${ui.video.videoWidth}x${ui.video.videoHeight}`;
     let landmarker;
-    let camara = '?';
     try {
-        ui.estado.textContent = 'Preparando la prueba…';
-        ui.video.srcObject = stream;
-        await ui.video.play();
-        camara = `${ui.video.videoWidth}x${ui.video.videoHeight}`;
         if (intro) await guia.decir(intro);
-        landmarker = await precargarModelo();
+        ui.estado.textContent = 'Descargando la prueba. Puede tardar un minuto…';
+        landmarker = await conTope(precargarModelo(), MODELO_MAX_MS);
     } catch (error) {
-        stream.getTracks().forEach((t) => t.stop());
+        apagarCamara(stream);
+        ui.video.srcObject = null;
+        liberarModelo();   // si llega tarde, que no quede vivo durante la consulta
         console.error('[ojos] Sin modelo:', error);
         return { realizado: false, motivo: 'No se pudo cargar el detector de rostro en este celular.' };
     }
@@ -188,7 +246,7 @@ export async function examenOjos(ui, { pasos = PASOS, intro = 'intro' } = {}) {
         return { realizado: false, motivo: `La prueba falló a mitad de camino (${error.message}).` };
     } finally {
         guia.apagar();
-        stream.getTracks().forEach((t) => t.stop());
+        apagarCamara(stream);
         ui.video.srcObject = null;
         // Libera la GPU antes de que entre LiveKit: los dos juntos ahogan un celular de gama baja
         landmarker.close?.();

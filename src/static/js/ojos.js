@@ -24,6 +24,8 @@ const MOTION_TOL = 0.06;          // movimiento max. por frame, en fraccion del 
 const BOTON_FOTO_MS = 20000;      // tras esto aparece "Tomar la foto" por si la pose nunca queda perfecta
 const TAMIZAJE_MAX_MS = 90000;    // sin rostro en 90 s se sigue: el medico ve "no se completo"
 const CAMARA_MAX_MS = 10000;      // camara permitida que en este tiempo no manda ni una imagen
+const CONGELADA_S = 5;            // imagen identica tantos segundos seguidos = la camara se corto
+const CONGELADA_FIN_S = 3;        // al cerrar un estudio basta menos: su final ya se midio sobre una foto
 const MODELO_MAX_MS = 90000;      // tope de espera del detector (~10 MB, casi siempre ya precargado)
 const FOTO_OJO_ANCHO = 480;
 const CORRECCION_TRAS_MS = 3000;  // un problema tiene que durar esto antes de decirlo en voz alta
@@ -130,7 +132,10 @@ function conTope(promesa, ms) {
     return Promise.race([promesa, tope]).finally(() => clearTimeout(reloj));
 }
 
-const apagarCamara = (stream) => stream.getTracks().forEach((t) => t.stop());
+const apagarCamara = (stream) => stream?.getTracks().forEach((t) => t.stop());
+
+/** La camara dejo de mandar imagen a mitad de un estudio (la tomo otro programa, se desconecto). */
+class CamaraCortada extends Error {}
 
 /**
  * Abre la camara y espera la primera imagen. Una camara permitida puede no mandar ninguna (la tiene
@@ -219,6 +224,7 @@ export async function examenOjos(ui, { pasos = PASOS, intro = 'intro' } = {}) {
     const secciones = [];
     const fotos = [];
     const crudos = {};   // resultado de cada estudio sin pintar, para los indicadores
+    let cortes = 0;
     try {
         for (let i = 0; i < pasos.length; i++) {
             const paso = pasos[i];
@@ -227,7 +233,24 @@ export async function examenOjos(ui, { pasos = PASOS, intro = 'intro' } = {}) {
             ui.indicacion.textContent = paso.indicacion;
             ui.estado.textContent = 'Escucha la instrucción…';
             await guia.decir(paso.voz);
-            const res = await correrEstudio(paso, landmarker, ui, guia);
+            let res;
+            try {
+                res = await correrEstudio(paso, landmarker, ui, guia);
+            } catch (error) {
+                if (!(error instanceof CamaraCortada)) throw error;
+                // Se repite solo este estudio, una vez en toda la prueba; al segundo corte sigue
+                console.warn('[ojos] Se cortó la cámara en', paso.estudio.id);
+                apagarCamara(stream);
+                stream = null;
+                ui.video.srcObject = null;
+                if (++cortes === 1) {
+                    await pedirRevisarCamara(ui);
+                    stream = await abrirCamara(ui);
+                }
+                if (!stream) return { realizado: false, motivo: 'La cámara dejó de enviar imagen a mitad de la prueba.' };
+                i--;
+                continue;
+            }
             crudos[paso.estudio.id] = res;
             if (res != null && paso.alTerminar) await guia.decir(paso.alTerminar);
             if (res == null) {
@@ -241,6 +264,8 @@ export async function examenOjos(ui, { pasos = PASOS, intro = 'intro' } = {}) {
             secciones.push(limpiarSeccion(seccion));
         }
     } catch (error) {
+        // Nego la camara al volver a abrirla: la prueba es obligatoria, lo resuelve la pagina
+        if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') throw error;
         // Un error a mitad de la prueba no puede dejar al paciente sin consulta
         console.error('[ojos] Error durante la prueba:', error);
         return { realizado: false, motivo: `La prueba falló a mitad de camino (${error.message}).` };
@@ -423,7 +448,7 @@ export function indicadoresDe({ tamizaje: t, fatiga: f }) {
 // rezagado no puede cerrar el arranque siguiente.
 function correrEstudio(paso, landmarker, ui, guia) {
     const estudio = paso.estudio;
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         const W = () => ui.video.videoWidth, H = () => ui.video.videoHeight;
         const captureCanvas = document.createElement('canvas');
         const cctx = captureCanvas.getContext('2d', { willReadFrequently: true });
@@ -449,6 +474,7 @@ function correrEstudio(paso, landmarker, ui, guia) {
             ctx = Object.assign(Object.create(ctxBase), { finish: () => { if (mio === token) terminar(); } });
             corriendo = true;
             arranque = performance.now();
+            congelada = 0;
             readySince = 0;
             motion.reset();
             ui.botonFoto.hidden = true;
@@ -461,6 +487,39 @@ function correrEstudio(paso, landmarker, ui, guia) {
         }
 
         function terminar(res = estudio.terminar(ctx)) {
+            if (congelada >= CONGELADA_FIN_S) { fallar(new CamaraCortada('Imagen congelada')); return; }
+            cerrar();
+            resolve(res);
+        }
+
+        function fallar(error) {
+            cerrar();
+            reject(error);
+        }
+
+        // Con la camara cortada el <video> se queda en la ultima imagen, pero en Chrome currentTime sigue
+        // avanzando: el estudio mediria una foto (cero parpadeos, pupila fija) y saldria un resultado
+        // falso. Una camara viva nunca da dos cuadros identicos, por el ruido del sensor: se compara
+        // cada segundo una franja a tamaño real (reducida, el ruido se promedia y se pierde).
+        const franja = document.createElement('canvas');
+        const fctx = franja.getContext('2d', { willReadFrequently: true });
+        let anterior = null;
+        let congelada = 0;
+        const vigilante = setInterval(() => {
+            // Oculta (salio a otra app durante la instruccion) la imagen puede quedarse quieta sin corte
+            if (!corriendo || document.hidden) { congelada = 0; return; }
+            const ancho = W() || 1;
+            if (franja.width !== ancho) { franja.width = ancho; franja.height = 8; }
+            fctx.drawImage(ui.video, 0, Math.floor(H() / 2), ancho, 8, 0, 0, ancho, 8);
+            const actual = new Uint32Array(fctx.getImageData(0, 0, ancho, 8).data.buffer);
+            const igual = anterior?.length === actual.length && actual.every((px, i) => px === anterior[i]);
+            anterior = actual;
+            congelada = igual ? congelada + 1 : 0;
+            if (congelada >= CONGELADA_S) fallar(new CamaraCortada('Imagen congelada'));
+        }, 1000);
+
+        function cerrar() {
+            clearInterval(vigilante);
             token++;
             corriendo = false;
             estimulo.apagar();
@@ -469,7 +528,6 @@ function correrEstudio(paso, landmarker, ui, guia) {
             ui.botonFoto.hidden = true;
             ui.botonFoto.onclick = null;
             document.removeEventListener('visibilitychange', alCambiarVisibilidad);
-            resolve(res);
         }
 
         // Si el paciente sale a otra app, la medida de ese estudio ya no vale (el bucle se detiene
@@ -496,6 +554,16 @@ function correrEstudio(paso, landmarker, ui, guia) {
 
         function bucle() {
             if (!corriendo) return;
+            try {
+                procesarCuadro();
+            } catch (error) {
+                fallar(error);   // si el detector revienta, que no se quede esperando
+                return;
+            }
+            if (corriendo) requestAnimationFrame(bucle);
+        }
+
+        function procesarCuadro() {
             const v = ui.video;
             if (v.readyState >= 2 && v.currentTime !== ultimoTiempo) {
                 ultimoTiempo = v.currentTime;
@@ -506,7 +574,6 @@ function correrEstudio(paso, landmarker, ui, guia) {
                 ultimaMuestra = lm ? sampleOf(lm, W(), H(), performance.now()) : null;
                 alFrame(ultimaMuestra);
             }
-            if (corriendo) requestAnimationFrame(bucle);
         }
 
         function alFrame(s) {

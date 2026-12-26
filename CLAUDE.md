@@ -229,8 +229,10 @@ para celular es `src/static/js/ojos.js`; los estudios se usan sin modificarlos.
   carga, error) → `{realizado: false, motivo}` y sigue a la consulta: el médico ve por qué.
 - **Cámara permitida que no manda imagen** (la tiene otro programa, está apagada): `play()` se queda
   esperando sin fallar. A los 10 s sale «Tu cámara no está enviando imagen» con «Intentar de nuevo»;
-  si vuelve a pasar, `{realizado: false, motivo}` y sigue. El detector tiene tope de 90 s. Todo dentro
-  de `examenOjos`, así vale para las tres páginas (26-dic-2026: un paciente llevaba 6 min esperando).
+  si vuelve a pasar, `{realizado: false, motivo}` y sigue. Si se corta con la prueba andando,
+  mismo aviso y se repite solo ese estudio, una vez. Eso lo ve `vigilante` (`correrEstudio`) comparando
+  píxeles: en Chrome `currentTime` sigue avanzando sobre la última imagen, no sirve para detectarlo, y
+  sin esto se medía una foto congelada. El detector tiene tope de 90 s. Todo dentro de `examenOjos`, así vale para las tres páginas (26-dic-2026: un paciente llevaba 6 min esperando).
 - «Intentar de nuevo» tras una llamada cortada repite solo la entrevista, no la prueba.
 - MediaPipe (~10 MB, CDN de jsdelivr + Google Storage) se precarga en la pantalla de inicio y se
   libera antes de conectar LiveKit: los dos a la vez ahogan un celular de gama baja.
